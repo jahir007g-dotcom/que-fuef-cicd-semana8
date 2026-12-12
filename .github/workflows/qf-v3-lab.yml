@@ -1,0 +1,39 @@
+name: Que Fuef v3 — Kubernetes y Grafana
+on:
+  push:
+    branches: [que-fuef-v3-final]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validar código y manifiestos
+        run: |
+          node --check lab/core.mjs
+          node --check lab/worker.mjs
+          jq -e '.items | length > 10' lab/k8s.json
+          bash -n lab/smoke.sh
+      - name: Crear cluster efímero kind
+        run: |
+          kind version
+          kubectl version --client
+          kind create cluster --name qf-lab --wait 120s
+      - name: Construir contenedor
+        run: |
+          docker build -t qf-lab:3.0 lab
+          kind load docker-image qf-lab:3.0 --name qf-lab
+      - name: Desplegar 3/2/1 y observabilidad
+        run: kubectl apply -f lab/k8s.json
+      - name: Prueba real de orden, worker, pod y Grafana
+        run: bash lab/smoke.sh
+      - name: Diagnóstico y limpieza
+        if: always()
+        run: |
+          kubectl get pods -o wide || true
+          kind delete cluster --name qf-lab || true

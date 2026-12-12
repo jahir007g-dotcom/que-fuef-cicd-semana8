@@ -1,47 +1,18 @@
-# CI/CD de Remesas Que Fuef
+# Que Fuef v3 FINAL — Laboratorio de arquitectura UIDE
 
-Equipo: Remesas Que Fuef - Jahir Joshue Gomez Marcillo y Esteban Tasambay
+Esta rama separada complementa la aplicación web https://que-fuef-final.vercel.app. No es el código fuente completo de la web Vercel. La rama main conserva la práctica original. Todo cliente, monto, socio y pago es [SIMULADO].
 
-Practica academica de Arquitectura para Plataformas FinTech, UIDE, Semana 8.
-Preparada y ejecutada con asistencia de IA para el ADR-06.
+- `lab/`: núcleo PostgreSQL y trabajadores R4/R5 que se comunican por HTTP; solo núcleo tiene credenciales DB.
+- `lab/k8s.json`: 3/2/1 réplicas, más PostgreSQL, Prometheus y Grafana; kind de un nodo. No demuestra caída de nodo ni alta disponibilidad de DB.
+- `lab/smoke.sh`: comprueba deduplicación, flujo de abono/aviso, persistencia al borrar un pod del núcleo y panel Grafana.
+- GitHub Actions: ejecuta laboratorio en runner efímero público, no un clúster comercial. Comprueba el estado real en Actions; no se declara éxito sin ejecución verde.
+- La web serverless usa Blob privado, no este clúster. Son dos entornos de evidencia. OAuth2, KMS, WORM, blue-green y reglas regulatorias definitivas siguen pendientes.
 
-## Procedencia y alcance
+## Ejecutar localmente
+Requisitos Docker, kind, kubectl, curl, jq y acceso a Docker Hub. Desde raíz: `docker build -t qf-lab:3.0 lab && kind create cluster --name qf-lab && kind load docker-image qf-lab:3.0 --name qf-lab && kubectl apply -f lab/k8s.json && bash lab/smoke.sh`. Para mirar Grafana: `kubectl port-forward svc/grafana 3001:3000`, http://localhost:3001 (solo demo local, acceso anónimo viewer). Limpiar: `kind delete cluster --name qf-lab`. No usar credenciales reales.
 
-Reconstruccion propia del ejemplo de la lectura 08, pagina 6, y de la
-presentacion A2 de clase, diapositiva 6, del docente Juan Carlos Correa.
-Los dos PDF aportados no incluyen la URL del repositorio original ni el
-programa de prueba. Este repositorio nuevo no se presenta como un fork
-original de clase ni como el archivo alternativo del docente.
+## Licencias
+Node.js MIT (y avisos de dependencias), PostgreSQL PostgreSQL License, Kubernetes y kind Apache-2.0, Prometheus Apache-2.0, Grafana OSS AGPL-3.0, pg MIT, Swagger UI Apache-2.0. GitHub Actions y Vercel: términos de sus servicios. Código del laboratorio: MIT. Versiones/imágenes declaradas en manifiesto; verificar licencias transitivas antes de distribución comercial.
 
-Usa exclusivamente importes, beneficiarios, proveedores y eventos simulados.
-No conecta con bancos ni procesa dinero real. La persistencia en memoria
-es un doble de prueba: no demuestra durabilidad, reinicios, concurrencia
-real, seguridad, la Saga completa o el contrato real del BCE de Faro.
-
-## Pruebas
-
-Ejecutar `npm test`, con Node.js 22 o posterior. No se instalan dependencias.
-El workflow preparado ejecuta ese mismo comando en GitHub Actions.
-
-1. Misma llave entre dos versiones: una remesa, un recaudo y un abono.
-2. Misma llave con otro contenido: rechazo del conflicto.
-3. Version de retorno: conserva la cotizacion aceptada.
-4. Conversion de centavos y redondeo HALF_UP.
-5. Webhook repetido: una confirmacion y validacion del importe.
-
-## Fallo controlado
-
-En `config.json`, `aplicarIdempotencia: false` provoca dos recaudos en el
-primer caso y una prueba falla. Cambiar la misma linea a `true` recupera
-la misma remesa y debe superar las cinco pruebas.
-
-El fallo es deliberado en un modelo aislado y nunca llega a produccion.
-Los resultados y pasos reales se pueden consultar en la pestana Actions.
-Un resultado rojo solo impide fusionar si el check se exige mediante una
-regla de proteccion; este ejemplo no configura esa regla automaticamente.
-
-## Decision de arquitectura
-
-ADR-06 propone entrega continua con aprobacion de otra persona y blue-green
-del nucleo. Las remesas aceptadas mantienen su tasa y proveedor originales.
-El modelo de este repositorio verifica solo una parte de ese diseno.
+## Bitácora 12 dic 2026
+v1.2 y v2.0 preservadas. v3 añade Swagger, centro ADR, consentimiento revocable; infraestructura lab separada. Esta revisión no sustituye los ADR originales ni la matriz financiera; actualización de documento pendiente.

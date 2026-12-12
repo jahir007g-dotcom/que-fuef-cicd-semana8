@@ -1,0 +1,12 @@
+{
+  "name": "qf-architecture-lab",
+  "version": "3.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "pg": "8.16.3"
+  }
+}

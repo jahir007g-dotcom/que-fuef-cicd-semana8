@@ -1,0 +1,588 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "items": [
+    {
+      "apiVersion": "v1",
+      "kind": "Secret",
+      "metadata": {
+        "name": "qf-lab-secret"
+      },
+      "type": "Opaque",
+      "stringData": {
+        "db-password": "qf-kind-ficticio-local",
+        "lab-key": "qf-kind-lab-only",
+        "db-url": "postgresql://qf:qf-kind-ficticio-local@postgres:5432/qf"
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "postgres"
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "postgres"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "postgres"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "name": "postgres",
+                "image": "postgres:16-alpine",
+                "env": [
+                  {
+                    "name": "POSTGRES_USER",
+                    "value": "qf"
+                  },
+                  {
+                    "name": "POSTGRES_DB",
+                    "value": "qf"
+                  },
+                  {
+                    "name": "POSTGRES_PASSWORD",
+                    "valueFrom": {
+                      "secretKeyRef": {
+                        "name": "qf-lab-secret",
+                        "key": "db-password"
+                      }
+                    }
+                  }
+                ],
+                "ports": [
+                  {
+                    "containerPort": 5432
+                  }
+                ],
+                "readinessProbe": {
+                  "exec": {
+                    "command": [
+                      "pg_isready",
+                      "-U",
+                      "qf",
+                      "-d",
+                      "qf"
+                    ]
+                  },
+                  "initialDelaySeconds": 3,
+                  "periodSeconds": 3
+                },
+                "resources": {
+                  "requests": {
+                    "cpu": "100m",
+                    "memory": "128Mi"
+                  },
+                  "limits": {
+                    "cpu": "1",
+                    "memory": "512Mi"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "postgres"
+      },
+      "spec": {
+        "selector": {
+          "app": "postgres"
+        },
+        "ports": [
+          {
+            "port": 5432,
+            "targetPort": 5432
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "core"
+      },
+      "spec": {
+        "replicas": 3,
+        "selector": {
+          "matchLabels": {
+            "app": "core"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "core"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "name": "core",
+                "image": "qf-lab:3.0",
+                "imagePullPolicy": "Never",
+                "env": [
+                  {
+                    "name": "DATABASE_URL",
+                    "valueFrom": {
+                      "secretKeyRef": {
+                        "name": "qf-lab-secret",
+                        "key": "db-url"
+                      }
+                    }
+                  },
+                  {
+                    "name": "LAB_KEY",
+                    "valueFrom": {
+                      "secretKeyRef": {
+                        "name": "qf-lab-secret",
+                        "key": "lab-key"
+                      }
+                    }
+                  }
+                ],
+                "ports": [
+                  {
+                    "containerPort": 3000
+                  }
+                ],
+                "readinessProbe": {
+                  "httpGet": {
+                    "path": "/health",
+                    "port": 3000
+                  },
+                  "initialDelaySeconds": 2,
+                  "periodSeconds": 3
+                },
+                "livenessProbe": {
+                  "httpGet": {
+                    "path": "/health",
+                    "port": 3000
+                  },
+                  "initialDelaySeconds": 10,
+                  "periodSeconds": 10
+                },
+                "resources": {
+                  "requests": {
+                    "cpu": "25m",
+                    "memory": "48Mi"
+                  },
+                  "limits": {
+                    "cpu": "500m",
+                    "memory": "256Mi"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "core"
+      },
+      "spec": {
+        "selector": {
+          "app": "core"
+        },
+        "ports": [
+          {
+            "port": 3000,
+            "targetPort": 3000
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "r4"
+      },
+      "spec": {
+        "replicas": 2,
+        "selector": {
+          "matchLabels": {
+            "app": "r4"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "r4"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "name": "r4",
+                "image": "qf-lab:3.0",
+                "imagePullPolicy": "Never",
+                "command": [
+                  "node",
+                  "worker.mjs"
+                ],
+                "env": [
+                  {
+                    "name": "ROLE",
+                    "value": "R4"
+                  },
+                  {
+                    "name": "CORE_URL",
+                    "value": "http://core:3000"
+                  },
+                  {
+                    "name": "LAB_KEY",
+                    "valueFrom": {
+                      "secretKeyRef": {
+                        "name": "qf-lab-secret",
+                        "key": "lab-key"
+                      }
+                    }
+                  }
+                ],
+                "resources": {
+                  "requests": {
+                    "cpu": "25m",
+                    "memory": "48Mi"
+                  },
+                  "limits": {
+                    "cpu": "500m",
+                    "memory": "256Mi"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "r5"
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "r5"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "r5"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "name": "r5",
+                "image": "qf-lab:3.0",
+                "imagePullPolicy": "Never",
+                "command": [
+                  "node",
+                  "worker.mjs"
+                ],
+                "env": [
+                  {
+                    "name": "ROLE",
+                    "value": "R5"
+                  },
+                  {
+                    "name": "CORE_URL",
+                    "value": "http://core:3000"
+                  },
+                  {
+                    "name": "LAB_KEY",
+                    "valueFrom": {
+                      "secretKeyRef": {
+                        "name": "qf-lab-secret",
+                        "key": "lab-key"
+                      }
+                    }
+                  }
+                ],
+                "resources": {
+                  "requests": {
+                    "cpu": "25m",
+                    "memory": "48Mi"
+                  },
+                  "limits": {
+                    "cpu": "500m",
+                    "memory": "256Mi"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "ConfigMap",
+      "metadata": {
+        "name": "prom-config"
+      },
+      "data": {
+        "prometheus.yml": "global:\n  scrape_interval: 5s\nscrape_configs:\n  - job_name: qf-lab\n    static_configs:\n      - targets: ['core:3000']\n"
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "prometheus"
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "prometheus"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "prometheus"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "name": "prometheus",
+                "image": "prom/prometheus:v3.5.0",
+                "args": [
+                  "--config.file=/etc/prometheus/prometheus.yml",
+                  "--storage.tsdb.path=/prometheus",
+                  "--storage.tsdb.retention.time=1h"
+                ],
+                "ports": [
+                  {
+                    "containerPort": 9090
+                  }
+                ],
+                "volumeMounts": [
+                  {
+                    "name": "config",
+                    "mountPath": "/etc/prometheus/prometheus.yml",
+                    "subPath": "prometheus.yml"
+                  }
+                ],
+                "resources": {
+                  "requests": {
+                    "cpu": "50m",
+                    "memory": "80Mi"
+                  },
+                  "limits": {
+                    "cpu": "500m",
+                    "memory": "512Mi"
+                  }
+                }
+              }
+            ],
+            "volumes": [
+              {
+                "name": "config",
+                "configMap": {
+                  "name": "prom-config"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "prometheus"
+      },
+      "spec": {
+        "selector": {
+          "app": "prometheus"
+        },
+        "ports": [
+          {
+            "port": 9090,
+            "targetPort": 9090
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "ConfigMap",
+      "metadata": {
+        "name": "grafana-ds"
+      },
+      "data": {
+        "datasource.yml": "apiVersion: 1\ndatasources:\n  - name: Que Fuef Prometheus\n    uid: qf-prom\n    type: prometheus\n    access: proxy\n    url: http://prometheus:9090\n    isDefault: true\n"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "ConfigMap",
+      "metadata": {
+        "name": "grafana-provision"
+      },
+      "data": {
+        "dashboard.yml": "apiVersion: 1\nproviders:\n  - name: Que Fuef\n    type: file\n    options:\n      path: /var/lib/grafana/dashboards\n"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "ConfigMap",
+      "metadata": {
+        "name": "grafana-dashboard"
+      },
+      "data": {
+        "qf.json": "{\"uid\":\"qf-lab\",\"title\":\"Que Fuef · Kubernetes [SIMULADO]\",\"schemaVersion\":39,\"version\":1,\"refresh\":\"5s\",\"time\":{\"from\":\"now-15m\",\"to\":\"now\"},\"panels\":[{\"id\":1,\"type\":\"stat\",\"title\":\"Órdenes registradas\",\"gridPos\":{\"h\":7,\"w\":8,\"x\":0,\"y\":0},\"datasource\":{\"type\":\"prometheus\",\"uid\":\"qf-prom\"},\"targets\":[{\"expr\":\"qf_lab_orders\",\"refId\":\"A\",\"instant\":true}],\"options\":{\"reduceOptions\":{\"calcs\":[\"lastNotNull\"],\"values\":false}},\"fieldConfig\":{\"defaults\":{\"unit\":\"none\"},\"overrides\":[]}},{\"id\":2,\"type\":\"stat\",\"title\":\"Abonos confirmados [SIMULADO]\",\"gridPos\":{\"h\":7,\"w\":8,\"x\":8,\"y\":0},\"datasource\":{\"type\":\"prometheus\",\"uid\":\"qf-prom\"},\"targets\":[{\"expr\":\"qf_lab_paid\",\"refId\":\"A\",\"instant\":true}],\"options\":{\"reduceOptions\":{\"calcs\":[\"lastNotNull\"],\"values\":false}},\"fieldConfig\":{\"defaults\":{\"unit\":\"none\"},\"overrides\":[]}},{\"id\":3,\"type\":\"stat\",\"title\":\"Avisos procesados\",\"gridPos\":{\"h\":7,\"w\":8,\"x\":16,\"y\":0},\"datasource\":{\"type\":\"prometheus\",\"uid\":\"qf-prom\"},\"targets\":[{\"expr\":\"qf_lab_notified\",\"refId\":\"A\",\"instant\":true}],\"options\":{\"reduceOptions\":{\"calcs\":[\"lastNotNull\"],\"values\":false}},\"fieldConfig\":{\"defaults\":{\"unit\":\"none\"},\"overrides\":[]}},{\"id\":4,\"type\":\"stat\",\"title\":\"Órdenes pendientes\",\"gridPos\":{\"h\":7,\"w\":8,\"x\":0,\"y\":7},\"datasource\":{\"type\":\"prometheus\",\"uid\":\"qf-prom\"},\"targets\":[{\"expr\":\"qf_lab_pending\",\"refId\":\"A\",\"instant\":true}],\"options\":{\"reduceOptions\":{\"calcs\":[\"lastNotNull\"],\"values\":false}},\"fieldConfig\":{\"defaults\":{\"unit\":\"none\"},\"overrides\":[]}},{\"id\":5,\"type\":\"stat\",\"title\":\"Consulta técnica / scrape\",\"gridPos\":{\"h\":7,\"w\":8,\"x\":8,\"y\":7},\"datasource\":{\"type\":\"prometheus\",\"uid\":\"qf-prom\"},\"targets\":[{\"expr\":\"up{job=\\\"qf-lab\\\"}\",\"refId\":\"A\",\"instant\":true}],\"options\":{\"reduceOptions\":{\"calcs\":[\"lastNotNull\"],\"values\":false}},\"fieldConfig\":{\"defaults\":{\"unit\":\"none\"},\"overrides\":[]}},{\"id\":6,\"type\":\"stat\",\"title\":\"Entrega lab 60 s (no SLO comercial)\",\"gridPos\":{\"h\":7,\"w\":8,\"x\":16,\"y\":7},\"datasource\":{\"type\":\"prometheus\",\"uid\":\"qf-prom\"},\"targets\":[{\"expr\":\"qf_lab_delivery_sli\",\"refId\":\"A\",\"instant\":true}],\"options\":{\"reduceOptions\":{\"calcs\":[\"lastNotNull\"],\"values\":false}},\"fieldConfig\":{\"defaults\":{\"unit\":\"percentunit\"},\"overrides\":[]}}],\"tags\":[\"UIDE\",\"laboratorio\"]}"
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "grafana"
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "grafana"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "grafana"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "name": "grafana",
+                "image": "grafana/grafana:12.1.1",
+                "env": [
+                  {
+                    "name": "GF_AUTH_ANONYMOUS_ENABLED",
+                    "value": "true"
+                  },
+                  {
+                    "name": "GF_AUTH_ANONYMOUS_ORG_ROLE",
+                    "value": "Viewer"
+                  },
+                  {
+                    "name": "GF_SECURITY_ADMIN_PASSWORD",
+                    "value": "qf-lab-local-only"
+                  },
+                  {
+                    "name": "GF_USERS_ALLOW_SIGN_UP",
+                    "value": "false"
+                  }
+                ],
+                "ports": [
+                  {
+                    "containerPort": 3000
+                  }
+                ],
+                "volumeMounts": [
+                  {
+                    "name": "ds",
+                    "mountPath": "/etc/grafana/provisioning/datasources"
+                  },
+                  {
+                    "name": "provider",
+                    "mountPath": "/etc/grafana/provisioning/dashboards"
+                  },
+                  {
+                    "name": "dashboard",
+                    "mountPath": "/var/lib/grafana/dashboards"
+                  }
+                ],
+                "readinessProbe": {
+                  "httpGet": {
+                    "path": "/api/health",
+                    "port": 3000
+                  },
+                  "initialDelaySeconds": 5,
+                  "periodSeconds": 5
+                },
+                "resources": {
+                  "requests": {
+                    "cpu": "100m",
+                    "memory": "150Mi"
+                  },
+                  "limits": {
+                    "cpu": "1",
+                    "memory": "768Mi"
+                  }
+                }
+              }
+            ],
+            "volumes": [
+              {
+                "name": "ds",
+                "configMap": {
+                  "name": "grafana-ds"
+                }
+              },
+              {
+                "name": "provider",
+                "configMap": {
+                  "name": "grafana-provision"
+                }
+              },
+              {
+                "name": "dashboard",
+                "configMap": {
+                  "name": "grafana-dashboard"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "grafana"
+      },
+      "spec": {
+        "selector": {
+          "app": "grafana"
+        },
+        "ports": [
+          {
+            "port": 3000,
+            "targetPort": 3000
+          }
+        ]
+      }
+    }
+  ]
+}
